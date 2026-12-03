@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Cruchigramma" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <style name="Theme.Cruchigramma.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#FBF8FD</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_icon</item>
+        <item name="postSplashScreenTheme">@style/Theme.Cruchigramma</item>
+    </style>
+</resources>
