@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cruchigramma.app.engine.ShareResultFormatter
+import com.cruchigramma.app.games.common.MiniGameId
 import com.cruchigramma.app.model.Difficulty
 import com.cruchigramma.app.ui.components.CruchigrammaShapesCatalog
 import com.cruchigramma.app.ui.components.ExpressiveSectionHeader
@@ -48,6 +49,7 @@ import com.cruchigramma.app.ui.components.ExpressiveSegmentedCard
 import com.cruchigramma.app.ui.components.PolygonBadge
 import com.cruchigramma.app.ui.components.segmentedPosition
 import com.cruchigramma.app.ui.theme.TabularMetricStyle
+import java.time.LocalDate
 
 @Composable
 fun StatsScreen(
@@ -55,6 +57,7 @@ fun StatsScreen(
     modifier: Modifier = Modifier
 ) {
     val stats by viewModel.stats.collectAsStateWithLifecycle()
+    val arcadeStats by viewModel.arcadeStats.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -246,6 +249,76 @@ fun StatsScreen(
                                             value = ds.averageTimeSeconds?.let { ShareResultFormatter.formatTime(it) } ?: "--:--"
                                         )
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Arcade & Daily Suite Stats
+            item {
+                val todayIso = LocalDate.now().toString()
+                val arcadeGames = MiniGameId.entries.filter { it != MiniGameId.CRUCIGRAMA }
+                val playedGames = arcadeGames.filter { arcadeStats.recordFor(it).solvedCount > 0 }
+                Column {
+                    ExpressiveSectionHeader("Juegos de letras y números")
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        ExpressiveSegmentedCard(
+                            position = if (playedGames.isEmpty()) com.cruchigramma.app.ui.components.SegmentedPosition.Single
+                            else com.cruchigramma.app.ui.components.SegmentedPosition.Top
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                MetricColumn(
+                                    label = "Partidas resueltas",
+                                    value = "${arcadeStats.totalSolved}"
+                                )
+                                MetricColumn(
+                                    label = "Diarios de hoy",
+                                    value = "${arcadeStats.dailySolvedCount(todayIso)}/${arcadeGames.size}"
+                                )
+                                MetricColumn(
+                                    label = "Juegos probados",
+                                    value = "${playedGames.size}/${arcadeGames.size}"
+                                )
+                            }
+                        }
+
+                        playedGames.forEachIndexed { idx, gId ->
+                            val rec = arcadeStats.recordFor(gId)
+                            ExpressiveSegmentedCard(
+                                position = if (idx == playedGames.lastIndex) com.cruchigramma.app.ui.components.SegmentedPosition.Bottom
+                                else com.cruchigramma.app.ui.components.SegmentedPosition.Middle
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = gId.title,
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = cs.onSurface
+                                        )
+                                        Text(
+                                            text = "${rec.solvedCount} resueltas",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = cs.primary
+                                        )
+                                    }
+                                    Text(
+                                        text = rec.bestTimeSeconds?.let { ShareResultFormatter.formatTime(it) } ?: "--:--",
+                                        style = TabularMetricStyle.copy(fontSize = MaterialTheme.typography.titleSmall.fontSize),
+                                        color = cs.onSurfaceVariant
+                                    )
                                 }
                             }
                         }

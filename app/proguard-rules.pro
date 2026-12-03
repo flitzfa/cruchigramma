@@ -11,6 +11,16 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
+# Arcade mini-games models & engines
+-keep class com.cruchigramma.app.games.** { *; }
+-keepclassmembers class com.cruchigramma.app.games.** {
+    *** Companion;
+    *;
+}
+-keepclasseswithmembers class com.cruchigramma.app.games.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
 # Room entities, DAOs & database
 -keep class com.cruchigramma.app.data.local.** { *; }
 -keep class * extends androidx.room.RoomDatabase

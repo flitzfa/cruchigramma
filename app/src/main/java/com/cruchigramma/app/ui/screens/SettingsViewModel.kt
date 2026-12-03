@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.cruchigramma.app.data.local.SettingsDataStore
 import com.cruchigramma.app.data.repository.CrosswordRepository
+import com.cruchigramma.app.games.common.ArcadeProgressStore
 import com.cruchigramma.app.model.ThemeMode
 import com.cruchigramma.app.model.UserSettings
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +19,8 @@ import kotlinx.coroutines.launch
 
 class SettingsViewModel(
     private val settingsDataStore: SettingsDataStore,
-    private val repository: CrosswordRepository
+    private val repository: CrosswordRepository,
+    private val arcadeProgressStore: ArcadeProgressStore? = null
 ) : ViewModel() {
 
     val settings: StateFlow<UserSettings> = settingsDataStore.settingsFlow
@@ -56,6 +58,7 @@ class SettingsViewModel(
     fun resetAllStats() {
         viewModelScope.launch {
             repository.clearAllStatsAndProgress()
+            arcadeProgressStore?.clearAll()
             _message.value = "Se reiniciaron las estadísticas y partidas."
         }
     }
@@ -66,11 +69,12 @@ class SettingsViewModel(
 
     class Factory(
         private val settingsDataStore: SettingsDataStore,
-        private val repository: CrosswordRepository
+        private val repository: CrosswordRepository,
+        private val arcadeProgressStore: ArcadeProgressStore? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return SettingsViewModel(settingsDataStore, repository) as T
+            return SettingsViewModel(settingsDataStore, repository, arcadeProgressStore) as T
         }
     }
 }

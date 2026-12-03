@@ -7,6 +7,8 @@ import com.cruchigramma.app.data.local.CruchigrammaDatabase
 import com.cruchigramma.app.data.local.SettingsDataStore
 import com.cruchigramma.app.data.repository.CrosswordRepository
 import com.cruchigramma.app.feedback.SoundEffectsPlayer
+import com.cruchigramma.app.games.common.ArcadeProgressStore
+import com.cruchigramma.app.games.common.WordBankProvider
 
 class AppContainer(application: Application) {
     private val database: CruchigrammaDatabase = Room.databaseBuilder(
@@ -18,6 +20,8 @@ class AppContainer(application: Application) {
     val assetLoader = AssetPuzzleLoader(application)
     val settingsDataStore = SettingsDataStore(application)
     val soundEffectsPlayer = SoundEffectsPlayer()
+    val arcadeProgressStore = ArcadeProgressStore(application)
+    val wordBankProvider = WordBankProvider(assetLoader)
 
     val repository = CrosswordRepository(
         puzzleDao = database.puzzleDao(),
