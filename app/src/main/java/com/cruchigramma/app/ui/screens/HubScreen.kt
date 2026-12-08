@@ -134,12 +134,17 @@ fun HubScreen(
     val totalGamesCount = MiniGameId.entries.size
     val solvedTodayCount = arcadeStats.dailySolvedCount(todayIso) + if (isDailyCrosswordSolved) 1 else 0
 
-    val filteredGames = remember(selectedCategory) {
-        if (selectedCategory == GameCategory.ALL) {
+    val showFeaturedCrossword = selectedCategory == GameCategory.ALL || selectedCategory == GameCategory.WORDS
+    val crosswordSolvedCount = remember(allCrosswords) {
+        allCrosswords.count { it.progress?.isCompleted == true }
+    }
+    val gridGames = remember(selectedCategory) {
+        val base = if (selectedCategory == GameCategory.ALL) {
             MiniGameId.entries
         } else {
             MiniGameId.entries.filter { it.category == selectedCategory }
         }
+        base.filter { it != MiniGameId.CRUCIGRAMA }
     }
 
     val nextPendingDaily = remember(arcadeStats, isDailyCrosswordSolved, todayIso) {
@@ -154,7 +159,7 @@ fun HubScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             MediumFlexibleTopAppBar(
-                title = { Text("Cruchigramma") },
+                title = { Text("Juegos") },
                 subtitle = { Text(formattedDate) },
                 actions = {
                     FilledTonalIconButton(
@@ -307,8 +312,25 @@ fun HubScreen(
                 }
             }
 
+            // Flagship Crucigrama Featured Card
+            if (showFeaturedCrossword) {
+                item(key = "featured_crucigrama") {
+                    FeaturedCrosswordCard(
+                        dailyDone = isDailyCrosswordSolved,
+                        solvedCount = crosswordSolvedCount,
+                        onOpenDaily = onOpenCrosswordTab,
+                        onOpenInfinite = {
+                            scope.launch {
+                                val gen = repository.generateInfinitePuzzle(Difficulty.MINI)
+                                onOpenCrosswordPuzzle(gen.id, null)
+                            }
+                        }
+                    )
+                }
+            }
+
             // 2-Column Bento Game Cards
-            val rows = filteredGames.chunked(2)
+            val rows = gridGames.chunked(2)
             items(rows.size, key = { rIdx -> rows[rIdx].joinToString("_") { it.id } }) { rowIdx ->
                 val pair = rows[rowIdx]
                 Row(
@@ -318,38 +340,15 @@ fun HubScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     for (game in pair) {
-                        val dailyDone = if (game == MiniGameId.CRUCIGRAMA) {
-                            isDailyCrosswordSolved
-                        } else {
-                            arcadeStats.isDailySolved(game, todayIso)
-                        }
-                        val solvedCount = if (game == MiniGameId.CRUCIGRAMA) {
-                            allCrosswords.count { it.progress?.isCompleted == true }
-                        } else {
-                            arcadeStats.recordFor(game).solvedCount
-                        }
+                        val dailyDone = arcadeStats.isDailySolved(game, todayIso)
+                        val solvedCount = arcadeStats.recordFor(game).solvedCount
 
                         HubGameCard(
                             game = game,
                             dailyDone = dailyDone,
                             solvedCount = solvedCount,
-                            onOpenDaily = {
-                                if (game == MiniGameId.CRUCIGRAMA) {
-                                    onOpenCrosswordTab()
-                                } else {
-                                    onOpenArcadeGame(game, GameMode.DAILY)
-                                }
-                            },
-                            onOpenInfinite = {
-                                if (game == MiniGameId.CRUCIGRAMA) {
-                                    scope.launch {
-                                        val gen = repository.generateInfinitePuzzle(Difficulty.MINI)
-                                        onOpenCrosswordPuzzle(gen.id, null)
-                                    }
-                                } else {
-                                    onOpenArcadeGame(game, GameMode.INFINITE)
-                                }
-                            },
+                            onOpenDaily = { onOpenArcadeGame(game, GameMode.DAILY) },
+                            onOpenInfinite = { onOpenArcadeGame(game, GameMode.INFINITE) },
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
@@ -357,6 +356,155 @@ fun HubScreen(
                     }
                     if (pair.size == 1) {
                         Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeaturedCrosswordCard(
+    dailyDone: Boolean,
+    solvedCount: Int,
+    onOpenDaily: () -> Unit,
+    onOpenInfinite: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val cs = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+
+    Surface(
+        onClick = onOpenDaily,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(28.dp),
+        color = cs.primaryContainer,
+        contentColor = cs.onPrimaryContainer,
+        modifier = modifier
+            .fillMaxWidth()
+            .expressivePressMotion(interaction)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                PolygonBadge(
+                    polygon = CruchigrammaShapesCatalog.ModeMini,
+                    containerColor = cs.primary,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.GridOn,
+                        contentDescription = null,
+                        tint = cs.onPrimary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = cs.onPrimaryContainer.copy(alpha = 0.12f),
+                            contentColor = cs.onPrimaryContainer
+                        ) {
+                            Text(
+                                text = "JUEGO PRINCIPAL",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
+                        if (dailyDone) {
+                            Surface(
+                                shape = CircleShape,
+                                color = cs.tertiaryContainer,
+                                contentColor = cs.onTertiaryContainer
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "Hoy listo",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = MiniGameId.CRUCIGRAMA.title,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = cs.onPrimaryContainer
+                    )
+                    Text(
+                        text = MiniGameId.CRUCIGRAMA.tagline,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onPrimaryContainer.copy(alpha = 0.85f)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (solvedCount > 0) {
+                        "$solvedCount resueltos • Mini, Clásico y Experto"
+                    } else {
+                        "Diario • Mini, Clásico y Experto"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = cs.onPrimaryContainer.copy(alpha = 0.9f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 10.dp)
+                )
+
+                Surface(
+                    onClick = onOpenInfinite,
+                    shape = CircleShape,
+                    color = cs.primary,
+                    contentColor = cs.onPrimary
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AllInclusive,
+                            contentDescription = "Modo Infinito",
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Infinito",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                        )
                     }
                 }
             }

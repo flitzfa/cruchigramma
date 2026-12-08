@@ -32,7 +32,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AllInclusive
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -84,6 +86,9 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     onOpenPuzzle: (puzzleId: String, dailyDateIso: String?) -> Unit,
     onOpenSettings: () -> Unit,
+    otherGamesSolvedToday: Int = 0,
+    otherGamesTotalCount: Int = 13,
+    onOpenGamesHub: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -541,6 +546,63 @@ fun HomeScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+
+                // Subtle footer card linking to the 13 companion games
+                item {
+                    val gamesInteraction = remember { MutableInteractionSource() }
+                    Surface(
+                        onClick = onOpenGamesHub,
+                        interactionSource = gamesInteraction,
+                        shape = RoundedCornerShape(26.dp),
+                        color = cs.surfaceContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .expressivePressMotion(gamesInteraction)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            PolygonBadge(
+                                polygon = CruchigrammaShapesCatalog.ModeClasico,
+                                containerColor = cs.secondaryContainer,
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Apps,
+                                    contentDescription = null,
+                                    tint = cs.onSecondaryContainer,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Otros juegos",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = cs.onSurface
+                                )
+                                Text(
+                                    text = "$otherGamesSolvedToday/$otherGamesTotalCount diarios hoy • Letras, números y lógica",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = cs.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = "Ver otros juegos",
+                                tint = cs.onSurfaceVariant
+                            )
                         }
                     }
                 }

@@ -30,12 +30,15 @@ import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -48,6 +51,7 @@ import androidx.navigation.navArgument
 import com.cruchigramma.app.AppContainer
 import com.cruchigramma.app.games.circuitos.CircuitosScreen
 import com.cruchigramma.app.games.combinadas.CombinadasScreen
+import com.cruchigramma.app.games.common.ArcadeStatsSnapshot
 import com.cruchigramma.app.games.common.GameMode
 import com.cruchigramma.app.games.common.MiniGameId
 import com.cruchigramma.app.games.criptograma.CriptogramaScreen
@@ -72,6 +76,9 @@ import com.cruchigramma.app.ui.screens.SettingsScreen
 import com.cruchigramma.app.ui.screens.SettingsViewModel
 import com.cruchigramma.app.ui.screens.StatsScreen
 import com.cruchigramma.app.ui.screens.StatsViewModel
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 sealed class TopTab(
     val route: String,
@@ -79,13 +86,13 @@ sealed class TopTab(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    data object Hub : TopTab("hub", "Juegos", Icons.Rounded.Apps, Icons.Outlined.Apps)
     data object Home : TopTab("home", "Crucigrama", Icons.Rounded.GridOn, Icons.Outlined.GridOn)
+    data object Hub : TopTab("hub", "Juegos", Icons.Rounded.Apps, Icons.Outlined.Apps)
     data object Archive : TopTab("archive", "Archivo", Icons.Rounded.FolderCopy, Icons.Outlined.FolderCopy)
     data object Stats : TopTab("stats", "Estadísticas", Icons.Rounded.BarChart, Icons.Outlined.BarChart)
 }
 
-private val topTabs = listOf(TopTab.Hub, TopTab.Home, TopTab.Archive, TopTab.Stats)
+private val topTabs = listOf(TopTab.Home, TopTab.Hub, TopTab.Archive, TopTab.Stats)
 
 @Composable
 fun CruchigrammaNavHost(appContainer: AppContainer) {
@@ -98,6 +105,22 @@ fun CruchigrammaNavHost(appContainer: AppContainer) {
 
     val spatialIntOffset = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val spatialFloat = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.Default) {
+            appContainer.wordBankProvider.getLexiconData()
+        }
+    }
+
+    val navigateToTab: (String) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
 
     val openPuzzle: (String, String?) -> Unit = { puzzleId, dailyIso ->
         val encodedId = Uri.encode(puzzleId)
@@ -124,15 +147,7 @@ fun CruchigrammaNavHost(appContainer: AppContainer) {
                             val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
                             ShortNavigationBarItem(
                                 selected = selected,
-                                onClick = {
-                                    navController.navigate(tab.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
+                                onClick = { navigateToTab(tab.route) },
                                 icon = {
                                     Crossfade(targetState = selected, label = "navIcon_${tab.route}") { isSel ->
                                         Icon(
@@ -151,7 +166,7 @@ fun CruchigrammaNavHost(appContainer: AppContainer) {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = TopTab.Hub.route,
+            startDestination = TopTab.Home.route,
             enterTransition = {
                 fadeIn(animationSpec = tween(220)) + scaleIn(initialScale = 0.96f, animationSpec = spatialFloat)
             },
@@ -174,15 +189,7 @@ fun CruchigrammaNavHost(appContainer: AppContainer) {
                     onOpenArcadeGame = { gameId, gameMode ->
                         navController.navigate("arcade/${gameId.id}/${gameMode.routeKey}")
                     },
-                    onOpenCrosswordTab = {
-                        navController.navigate(TopTab.Home.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
+                    onOpenCrosswordTab = { navigateToTab(TopTab.Home.route) },
                     onOpenCrosswordPuzzle = openPuzzle,
                     onOpenSettings = { navController.navigate("settings") }
                 )
@@ -192,8 +199,17 @@ fun CruchigrammaNavHost(appContainer: AppContainer) {
                 val vm: HomeViewModel = viewModel(
                     factory = HomeViewModel.Factory(appContainer.repository)
                 )
+                val arcadeStats by appContainer.arcadeProgressStore.statsFlow
+                    .collectAsStateWithLifecycle(initialValue = ArcadeStatsSnapshot())
+                val todayIso = remember { LocalDate.now().toString() }
+                val companionGamesCount = remember {
+                    MiniGameId.entries.count { it != MiniGameId.CRUCIGRAMA }
+                }
                 HomeScreen(
                     viewModel = vm,
+                    otherGamesSolvedToday = arcadeStats.dailySolvedCount(todayIso),
+                    otherGamesTotalCount = companionGamesCount,
+                    onOpenGamesHub = { navigateToTab(TopTab.Hub.route) },
                     onOpenPuzzle = openPuzzle,
                     onOpenSettings = { navController.navigate("settings") }
                 )
